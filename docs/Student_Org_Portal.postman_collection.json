@@ -1,0 +1,165 @@
+{
+  "info": {
+    "name": "Student Org Portal API",
+    "description": "Postman collection for testing the Student Org Portal Google Apps Script Web App endpoints and IT37_EventAttendance_DB actions.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://script.google.com/macros/s/AKfycbxCUIxhfJBrhb4SH7qNI9iJDi_hnrPvmCzr1AfMTUyUmf_JCvdijI4MnxtCzW2N_e6jkQ/exec"
+    }
+  ],
+  "item": [
+    {
+      "name": "Get Campus Weather",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}?action=getWeather",
+          "host": ["{{baseUrl}}"],
+          "query": [
+            {
+              "key": "action",
+              "value": "getWeather"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get Events",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}?action=getEvents",
+          "host": ["{{baseUrl}}"],
+          "query": [
+            {
+              "key": "action",
+              "value": "getEvents"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get Attendance",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}?action=getAttendance",
+          "host": ["{{baseUrl}}"],
+          "query": [
+            {
+              "key": "action",
+              "value": "getAttendance"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Register User",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"registerUser\",\n  \"name\": \"alcor mafali\",\n  \"email\": \"alcor@gmail.com\",\n  \"password\": \"your_password_here\",\n  \"role\": \"Member (Student)\"\n}"
+        },
+        "url": "{{baseUrl}}"
+      }
+    },
+    {
+      "name": "Login User",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"loginUser\",\n  \"email\": \"alcor@gmail.com\",\n  \"password\": \"your_password_here\"\n}"
+        },
+        "url": "{{baseUrl}}"
+      }
+    },
+    {
+      "name": "Create Event",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"createEvent\",\n  \"title\": \"Aquintance party\",\n  \"description\": \"lcc acquaintance\",\n  \"date\": \"2026-11-15\",\n  \"location\": \"lcc quadrangle\",\n  \"created_by\": \"Arriz Gaurano\"\n}"
+        },
+        "url": "{{baseUrl}}"
+      }
+    },
+    {
+      "name": "Update Event",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"updateEvent\",\n  \"id\": \"EVT_1795940307232\",\n  \"title\": \"Aquintance party\",\n  \"description\": \"lcc acquaintance\",\n  \"date\": \"2026-11-15\",\n  \"location\": \"lcc quadrangle\"\n}"
+        },
+        "url": "{{baseUrl}}"
+      }
+    },
+    {
+      "name": "Delete Event",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"deleteEvent\",\n  \"id\": \"EVT_1795940307232\"\n}"
+        },
+        "url": "{{baseUrl}}"
+      }
+    },
+    {
+      "name": "Log Attendance",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"logAttendance\",\n  \"event_id\": \"EVT_1795940307232\",\n  \"event_title\": \"Aquintance party\",\n  \"user_name\": \"alcor mafali\",\n  \"user_email\": \"alcor@gmail.com\",\n  \"status\": \"Present\"\n}"
+        },
+        "url": "{{baseUrl}}"
+      }
+    }
+  ]
+}
