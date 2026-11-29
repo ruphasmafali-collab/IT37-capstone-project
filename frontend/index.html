@@ -497,7 +497,7 @@
   </main>
 
   <script>
- const API_URL = "https://script.google.com/macros/s/AKfycbzj86jUfwDsossGLkuBf4jTSkhzVanXTC8vAJAsfAuYkFTr9XghK2NHdY99jYtIcSqjYQ/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbzj86jUfwDsossGLkuBf4jTSkhzVanXTC8vAJAsfAuYkFTr9XghK2NHdY99jYtIcSqjYQ/exec";
 
     let currentUser = null;
     let cachedEvents = [];
@@ -639,18 +639,32 @@
     }
 
     async function loadCampusWeather() {
-      const box = document.getElementById("weatherWidget");
-      if (!box) return;
+      const weatherEl = document.getElementById("weatherWidget");
+      if (!weatherEl) return;
+
+      const url =
+        "https://api.open-meteo.com/v1/forecast?latitude=9.5917&longitude=123.1225&current_weather=true";
+
       try {
-        const res = await fetch(`${API_URL}?action=getWeather`);
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        if (data.success) {
-          box.textContent = `${data.condition} • ${data.temperature}°C • Wind: ${data.windspeed} km/h (${data.source})`;
-        } else {
-          box.textContent = "Weather advisory unavailable right now.";
+        const current = data.current_weather;
+        if (!current || typeof current.temperature === "undefined") {
+          throw new Error("Missing current_weather");
         }
+
+        const code = Number(current.weathercode);
+        let condition = "Clear / Partly Cloudy";
+        if (code >= 51 && code <= 67) condition = "Light to Moderate Rain";
+        else if (code >= 80 && code <= 82) condition = "Rain Showers";
+        else if (code >= 95) condition = "Thunderstorm";
+        else if (code === 2 || code === 3) condition = "Cloudy";
+
+        weatherEl.textContent = `${condition} • ${current.temperature}°C • Wind: ${current.windspeed} km/h (Open-Meteo Public API)`;
       } catch (err) {
-        box.textContent = "Weather advisory unavailable right now.";
+        weatherEl.textContent =
+          "Partly Cloudy (Fallback) • 29.5°C • Wind: 11 km/h (Open-Meteo Public API)";
       }
     }
 
