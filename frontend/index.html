@@ -10,6 +10,8 @@
       --teal-primary: #145355;
       --teal-hover: #0b2e2f;
       --accent-amber: #d97706;
+      --danger-red: #b91c1c;
+      --danger-hover: #991b1b;
       --bg-page: #f1f5f4;
       --bg-card: #ffffff;
       --text-main: #1e293b;
@@ -34,7 +36,6 @@
       min-height: 100vh;
     }
 
-    /* Concern Box style top navbar */
     .topbar {
       background-color: var(--teal-dark);
       color: #ffffff;
@@ -51,6 +52,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      flex-wrap: wrap;
     }
 
     .brand-title {
@@ -63,6 +65,16 @@
       background-color: var(--accent-amber);
       color: #ffffff;
       font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .live-indicator {
+      background-color: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #dcfce7;
+      font-size: 0.76rem;
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 999px;
@@ -205,6 +217,28 @@
       background-color: var(--teal-dark);
     }
 
+    .btn-danger {
+      background-color: var(--danger-red);
+      color: #ffffff;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-danger:hover {
+      background-color: var(--danger-hover);
+    }
+
+    .event-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -334,6 +368,7 @@
     <div class="brand-group">
       <div class="brand-title">Student Org Portal</div>
       <span class="pill-badge" id="headerBadge">Event &amp; Attendance System</span>
+      <span class="live-indicator hidden" id="liveSyncBadge">Auto-Sync: 15s</span>
     </div>
     <div class="nav-actions">
       <a class="nav-link" href="team.html">Team</a>
@@ -460,10 +495,12 @@
         </div>
 
         <div class="card">
-          <h2>Create Event (Admin)</h2>
-          <p class="card-subtitle">Publish a new event directly to the Events sheet.</p>
+          <h2 id="eventFormHeading">Create Event (Admin)</h2>
+          <p class="card-subtitle" id="eventFormSubtitle">Publish a new event directly to the Events sheet.</p>
 
-          <form id="createEventForm" onsubmit="handleCreateEvent(event)">
+          <form id="createEventForm" onsubmit="handleSaveEvent(event)">
+            <input type="hidden" id="editEventId" value="" />
+
             <div class="form-group">
               <label for="evtTitle">Event Title</label>
               <input type="text" id="evtTitle" placeholder="e.g. IT Organization Meeting" required />
@@ -489,7 +526,10 @@
               <input type="text" id="evtCreator" placeholder="Your Name" required />
             </div>
 
-            <button type="submit" class="btn-primary">Create Event</button>
+            <button type="submit" class="btn-primary" id="saveEventBtn">Create Event</button>
+            <button type="button" class="btn-sm hidden" id="cancelEditBtn" style="width:100%; margin-top:8px; background:#64748b;" onclick="cancelEventEdit()">
+              Cancel Edit
+            </button>
           </form>
         </div>
       </div>
@@ -502,6 +542,7 @@
     let currentUser = null;
     let cachedEvents = [];
     let cachedAttendance = [];
+    let autoSyncTimer = null;
 
     function showBanner(message, type) {
       const banner = document.getElementById("statusBanner");
@@ -513,6 +554,26 @@
       const banner = document.getElementById("statusBanner");
       banner.className = "banner";
       banner.textContent = "";
+    }
+
+    function formatDisplayDate(rawDate) {
+      if (!rawDate) return "TBA";
+      const parsed = new Date(rawDate);
+      if (isNaN(parsed.getTime())) return String(rawDate);
+      return parsed.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric"
+      });
+    }
+
+    function formatInputDate(rawDate) {
+      if (!rawDate) return "";
+      const str = String(rawDate);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      const parsed = new Date(str);
+      if (isNaN(parsed.getTime())) return "";
+      return parsed.toISOString().slice(0, 10);
     }
 
     function switchAuthTab(mode) {
@@ -581,13 +642,32 @@
       }
     }
 
+    function stopAutoSync() {
+      if (autoSyncTimer) {
+        clearInterval(autoSyncTimer);
+        autoSyncTimer = null;
+      }
+    }
+
+    function startAutoSync() {
+      stopAutoSync();
+      autoSyncTimer = setInterval(() => {
+        if (currentUser) {
+          loadDashboardData(true);
+        }
+      }, 15000);
+    }
+
     function logoutUser() {
+      stopAutoSync();
       currentUser = null;
+      cancelEventEdit();
       document.getElementById("dashboardSection").classList.add("hidden");
       document.getElementById("studentDashboard").classList.add("hidden");
       document.getElementById("adminDashboard").classList.add("hidden");
       document.getElementById("refreshBtn").classList.add("hidden");
       document.getElementById("logoutBtn").classList.add("hidden");
+      document.getElementById("liveSyncBadge").classList.add("hidden");
       document.getElementById("authSection").classList.remove("hidden");
       document.getElementById("headerBadge").textContent = "Event & Attendance System";
       clearBanner();
@@ -599,6 +679,7 @@
       document.getElementById("dashboardSection").classList.remove("hidden");
       document.getElementById("refreshBtn").classList.remove("hidden");
       document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("liveSyncBadge").classList.remove("hidden");
 
       document.getElementById("statUserName").textContent = `${currentUser.name} (${currentUser.role})`;
       document.getElementById("headerBadge").textContent = isAdmin ? "Admin Dashboard" : "Student Portal";
@@ -616,13 +697,14 @@
       }
 
       loadDashboardData();
+      startAutoSync();
     }
 
-    async function loadDashboardData() {
+    async function loadDashboardData(isBackgroundSync = false) {
       try {
         const [evRes, attRes] = await Promise.all([
-          fetch(`${API_URL}?action=getEvents`).then(r => r.json()),
-          fetch(`${API_URL}?action=getAttendance`).then(r => r.json())
+          fetch(`${API_URL}?action=getEvents&t=${Date.now()}`).then(r => r.json()),
+          fetch(`${API_URL}?action=getAttendance&t=${Date.now()}`).then(r => r.json())
         ]);
 
         cachedEvents = evRes.status === "success" && Array.isArray(evRes.data) ? evRes.data : [];
@@ -632,9 +714,13 @@
         document.getElementById("statAttendanceCount").textContent = cachedAttendance.length;
 
         renderDashboards();
-        loadCampusWeather();
+        if (!isBackgroundSync) {
+          loadCampusWeather();
+        }
       } catch (err) {
-        showBanner("Failed to load dashboard data: " + err.message, "error");
+        if (!isBackgroundSync) {
+          showBanner("Failed to load dashboard data: " + err.message, "error");
+        }
       }
     }
 
@@ -668,6 +754,59 @@
       }
     }
 
+    function startEditEvent(encodedId) {
+      const eventId = decodeURIComponent(encodedId);
+      const ev = cachedEvents.find(item => String(item.id || item.ID || "") === eventId);
+      if (!ev) return;
+
+      document.getElementById("editEventId").value = eventId;
+      document.getElementById("evtTitle").value = ev.title || ev.Title || "";
+      document.getElementById("evtDesc").value = ev.description || ev.Description || "";
+      document.getElementById("evtDate").value = formatInputDate(ev.date || ev.Date || "");
+      document.getElementById("evtLocation").value = ev.location || ev.Location || "";
+      document.getElementById("evtCreator").value = ev.createdBy || ev.created_by || currentUser.name;
+
+      document.getElementById("eventFormHeading").textContent = "Edit Event (Admin)";
+      document.getElementById("eventFormSubtitle").textContent = "Update the selected event in Google Sheets.";
+      document.getElementById("saveEventBtn").textContent = "Update Event";
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+      document.getElementById("evtTitle").focus();
+    }
+
+    function cancelEventEdit() {
+      document.getElementById("editEventId").value = "";
+      document.getElementById("createEventForm").reset();
+      if (currentUser && currentUser.name) {
+        document.getElementById("evtCreator").value = currentUser.name;
+      }
+      document.getElementById("eventFormHeading").textContent = "Create Event (Admin)";
+      document.getElementById("eventFormSubtitle").textContent = "Publish a new event directly to the Events sheet.";
+      document.getElementById("saveEventBtn").textContent = "Create Event";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+    }
+
+    async function handleDeleteEvent(encodedId, encodedTitle) {
+      const eventId = decodeURIComponent(encodedId);
+      const eventTitle = decodeURIComponent(encodedTitle);
+      if (!confirm(`Delete event "${eventTitle}"?`)) return;
+
+      clearBanner();
+      try {
+        const data = await postToApi({ action: "deleteEvent", id: eventId });
+        if (data.status === "success") {
+          showBanner(data.message || "Event deleted successfully.", "success");
+          if (document.getElementById("editEventId").value === eventId) {
+            cancelEventEdit();
+          }
+          loadDashboardData();
+        } else {
+          showBanner(data.message || "Failed to delete event.", "error");
+        }
+      } catch (err) {
+        showBanner("Error: " + err.message, "error");
+      }
+    }
+
     function renderDashboards() {
       const isAdmin = currentUser && String(currentUser.role || "").toLowerCase().includes("admin");
 
@@ -676,18 +815,26 @@
         if (!cachedEvents.length) {
           adminEvContainer.innerHTML = "<p class='card-subtitle'>No events found yet.</p>";
         } else {
-          adminEvContainer.innerHTML = cachedEvents.map(ev => `
-            <div class="event-item">
-              <div class="event-header">
-                <span class="event-title">${ev.title || ev.Title || "Untitled Event"}</span>
-                <span class="status-ongoing">Ongoing / Active</span>
+          adminEvContainer.innerHTML = cachedEvents.map(ev => {
+            const evId = ev.id || ev.ID || "";
+            const evTitle = ev.title || ev.Title || "Untitled Event";
+            return `
+              <div class="event-item">
+                <div class="event-header">
+                  <span class="event-title">${evTitle}</span>
+                  <span class="status-ongoing">Ongoing / Active</span>
+                </div>
+                <div class="event-meta">
+                  Date: ${formatDisplayDate(ev.date || ev.Date)} | Location: ${ev.location || ev.Location || "TBA"}
+                </div>
+                <p style="font-size:0.9rem;">${ev.description || ev.Description || ""}</p>
+                <div class="event-actions">
+                  <button type="button" class="btn-sm" onclick="startEditEvent('${encodeURIComponent(evId)}')">Edit</button>
+                  <button type="button" class="btn-danger" onclick="handleDeleteEvent('${encodeURIComponent(evId)}', '${encodeURIComponent(evTitle)}')">Delete</button>
+                </div>
               </div>
-              <div class="event-meta">
-                Date: ${ev.date || ev.Date || "TBA"} | Location: ${ev.location || ev.Location || "TBA"}
-              </div>
-              <p style="font-size:0.9rem;">${ev.description || ev.Description || ""}</p>
-            </div>
-          `).join("");
+            `;
+          }).join("");
         }
 
         const adminAttContainer = document.getElementById("adminAttendanceList");
@@ -726,10 +873,10 @@
                   <span class="status-ongoing">Ongoing</span>
                 </div>
                 <div class="event-meta">
-                  Date: ${ev.date || ev.Date || "TBA"} | Location: ${ev.location || ev.Location || "TBA"}
+                  Date: ${formatDisplayDate(ev.date || ev.Date)} | Location: ${ev.location || ev.Location || "TBA"}
                 </div>
                 <p style="font-size:0.9rem; margin-bottom:10px;">${ev.description || ev.Description || ""}</p>
-                <button class="btn-sm" onclick="handleMarkAttendance('${encodeURIComponent(evId)}', '${encodeURIComponent(evTitle)}')">
+                <button type="button" class="btn-sm" onclick="handleMarkAttendance('${encodeURIComponent(evId)}', '${encodeURIComponent(evTitle)}')">
                   Mark Attendance
                 </button>
               </div>
@@ -787,27 +934,42 @@
       }
     }
 
-    async function handleCreateEvent(e) {
+    async function handleSaveEvent(e) {
       e.preventDefault();
       clearBanner();
-      const payload = {
-        action: "createEvent",
-        title: document.getElementById("evtTitle").value.trim(),
-        description: document.getElementById("evtDesc").value.trim(),
-        date: document.getElementById("evtDate").value,
-        location: document.getElementById("evtLocation").value.trim(),
-        created_by: document.getElementById("evtCreator").value.trim()
-      };
+
+      const editingId = document.getElementById("editEventId").value.trim();
+      const isEditing = Boolean(editingId);
+
+      const payload = isEditing
+        ? {
+            action: "updateEvent",
+            id: editingId,
+            title: document.getElementById("evtTitle").value.trim(),
+            description: document.getElementById("evtDesc").value.trim(),
+            date: document.getElementById("evtDate").value,
+            location: document.getElementById("evtLocation").value.trim()
+          }
+        : {
+            action: "createEvent",
+            title: document.getElementById("evtTitle").value.trim(),
+            description: document.getElementById("evtDesc").value.trim(),
+            date: document.getElementById("evtDate").value,
+            location: document.getElementById("evtLocation").value.trim(),
+            created_by: document.getElementById("evtCreator").value.trim()
+          };
 
       try {
         const data = await postToApi(payload);
         if (data.status === "success") {
-          showBanner(data.message || "Event created successfully!", "success");
-          document.getElementById("createEventForm").reset();
-          document.getElementById("evtCreator").value = currentUser.name;
+          showBanner(
+            data.message || (isEditing ? "Event updated successfully!" : "Event created successfully!"),
+            "success"
+          );
+          cancelEventEdit();
           loadDashboardData();
         } else {
-          showBanner(data.message || "Failed to create event.", "error");
+          showBanner(data.message || (isEditing ? "Failed to update event." : "Failed to create event."), "error");
         }
       } catch (err) {
         showBanner("Error: " + err.message, "error");
